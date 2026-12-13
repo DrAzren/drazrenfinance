@@ -1,0 +1,345 @@
+@import "tailwindcss";
+
+/* ── Design tokens ──────────────────────────────────────────────────────────
+   Dark is the primary theme. Light overrides the same roles.
+   Chart colours were validated for colour-blind separation and contrast
+   against each theme's chart surface. */
+:root {
+  color-scheme: dark;
+  --bg: #080b0a;
+  --bg-accent: #0c1512;
+  --surface: #111615;
+  --surface-2: #171d1b;
+  --surface-3: #1e2523;
+  --glass: rgba(255, 255, 255, 0.035);
+  --glass-strong: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #eef3f1;
+  --text-2: #a3aeaa;
+  --text-3: #6f7a76;
+  --emerald: #10b981;
+  --emerald-bright: #34d399;
+  --emerald-deep: #047857;
+  --emerald-soft: rgba(16, 185, 129, 0.12);
+  --gold: #e3c16f;
+  --gold-deep: #c9902a;
+  --gold-soft: rgba(227, 193, 111, 0.12);
+  --on-accent: #04130d;
+  --good: #34d399;
+  --warning: #fbbf24;
+  --serious: #fb923c;
+  --critical: #f87171;
+  --info: #7cb2f9;
+  --good-soft: rgba(52, 211, 153, 0.12);
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --critical-soft: rgba(248, 113, 113, 0.12);
+  --info-soft: rgba(124, 178, 249, 0.12);
+  --series-1: #10b981;
+  --series-2: #c9902a;
+  --series-3: #4c8df6;
+  --series-4: #e24d8b;
+  --series-5: #9887ef;
+  --series-6: #e76624;
+  --series-other: #5f6b67;
+  --grid: rgba(255, 255, 255, 0.07);
+  --axis: rgba(255, 255, 255, 0.16);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 30px 80px -30px rgba(0, 0, 0, 0.85);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f6f4;
+  --bg-accent: #e6f0eb;
+  --surface: #ffffff;
+  --surface-2: #f6f8f7;
+  --surface-3: #edf1ef;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.9);
+  --border: rgba(10, 30, 22, 0.09);
+  --border-strong: rgba(10, 30, 22, 0.16);
+  --text: #0d1512;
+  --text-2: #54605b;
+  --text-3: #86918c;
+  --emerald: #047857;
+  --emerald-bright: #059669;
+  --emerald-deep: #065f46;
+  --emerald-soft: rgba(4, 120, 87, 0.09);
+  --gold: #946c12;
+  --gold-deep: #b7791f;
+  --gold-soft: rgba(183, 121, 31, 0.11);
+  --on-accent: #ffffff;
+  --good: #047857;
+  --warning: #a16207;
+  --serious: #c2410c;
+  --critical: #c81e1e;
+  --info: #1d4ed8;
+  --good-soft: rgba(4, 120, 87, 0.1);
+  --warning-soft: rgba(161, 98, 7, 0.11);
+  --critical-soft: rgba(200, 30, 30, 0.09);
+  --info-soft: rgba(29, 78, 216, 0.09);
+  --series-1: #047857;
+  --series-2: #b7791f;
+  --series-3: #2563eb;
+  --series-4: #c0267a;
+  --series-5: #6d4fd8;
+  --series-6: #d2541a;
+  --series-other: #9aa5a0;
+  --grid: rgba(10, 30, 22, 0.07);
+  --axis: rgba(10, 30, 22, 0.2);
+  --shadow: 0 1px 2px rgba(10, 30, 22, 0.05), 0 14px 34px -22px rgba(10, 30, 22, 0.25);
+  --shadow-lg: 0 30px 70px -30px rgba(10, 30, 22, 0.35);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-emerald: var(--emerald);
+  --color-emerald-bright: var(--emerald-bright);
+  --color-emerald-deep: var(--emerald-deep);
+  --color-emerald-soft: var(--emerald-soft);
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-gold-soft: var(--gold-soft);
+  --color-on-accent: var(--on-accent);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-serious: var(--serious);
+  --color-critical: var(--critical);
+  --color-info: var(--info);
+  --color-good-soft: var(--good-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-critical-soft: var(--critical-soft);
+  --color-info-soft: var(--info-soft);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-card: 20px;
+  --shadow-card: var(--shadow);
+  --shadow-float: var(--shadow-lg);
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: var(--emerald-soft);
+  }
+  *:focus-visible {
+    outline: 2px solid var(--emerald);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0.55;
+    cursor: pointer;
+  }
+  :root:not([data-theme="light"]) input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  select option {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+}
+
+/* Ambient backdrop: two soft light sources behind the glass cards. */
+.app-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 12% -8%, color-mix(in srgb, var(--emerald) 13%, transparent), transparent 70%),
+    radial-gradient(760px 460px at 96% 4%, color-mix(in srgb, var(--gold-deep) 9%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--bg-accent), var(--bg) 42%);
+}
+
+@utility glass {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.text-gradient-gold {
+  background: linear-gradient(100deg, var(--gold), var(--gold-deep));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--glass-strong);
+}
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 8%, transparent), transparent);
+  animation: shimmer 1.6s infinite;
+}
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Recharts: recessive chrome, text in text tokens */
+.recharts-cartesian-axis-tick-value {
+  fill: var(--text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.recharts-cartesian-grid line {
+  stroke: var(--grid);
+}
+.recharts-wrapper:focus,
+.recharts-surface:focus,
+.recharts-sector:focus,
+.recharts-rectangle:focus {
+  outline: none;
+}
+
+/* Rendered AI answers */
+.prose-ai {
+  font-size: 0.925rem;
+  line-height: 1.65;
+  color: var(--text);
+}
+.prose-ai > * + * {
+  margin-top: 0.75em;
+}
+.prose-ai h1,
+.prose-ai h2,
+.prose-ai h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 1.4em;
+}
+.prose-ai h1 {
+  font-size: 1.15rem;
+}
+.prose-ai h2 {
+  font-size: 1.05rem;
+}
+.prose-ai h3 {
+  font-size: 0.95rem;
+  color: var(--emerald-bright);
+}
+.prose-ai ul,
+.prose-ai ol {
+  padding-left: 1.25em;
+}
+.prose-ai ul {
+  list-style: disc;
+}
+.prose-ai ol {
+  list-style: decimal;
+}
+.prose-ai li + li {
+  margin-top: 0.3em;
+}
+.prose-ai strong {
+  font-weight: 600;
+}
+.prose-ai code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--glass-strong);
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+}
+.prose-ai table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.prose-ai th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border-strong);
+  padding: 0.4em 0.6em;
+}
+.prose-ai td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.4em 0.6em;
+}
+.prose-ai blockquote {
+  border-left: 2px solid var(--gold-deep);
+  padding-left: 0.9em;
+  color: var(--text-2);
+}
+.prose-ai hr {
+  border-color: var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .app-backdrop {
+    display: none;
+  }
+}
