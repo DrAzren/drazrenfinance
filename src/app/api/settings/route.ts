@@ -35,6 +35,7 @@ const body = z.object({
       otherSavings: z.number().min(0).max(1_000_000_000),
       emergencyFundMonths: z.number().min(1).max(36),
       taxYear: z.number().int().min(2000).max(2100),
+      taxChecklist: z.record(z.string().regex(/^\d{4}$/), z.array(z.string().max(40)).max(40)),
       notifications: notificationPrefs,
     })
     .partial()

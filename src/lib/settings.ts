@@ -27,6 +27,8 @@ export type UserSettings = {
   emergencyFundMonths: number;
   /** Assessment year selected in the Tax Manager */
   taxYear: number;
+  /** Manually ticked tax-preparation checklist items, by assessment year */
+  taxChecklist: Record<string, string[]>;
   notifications: NotificationPrefs;
 };
 
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   otherSavings: 0,
   emergencyFundMonths: 6,
   taxYear: new Date().getFullYear(),
+  taxChecklist: {},
   notifications: {
     bills: true,
     annual: true,
