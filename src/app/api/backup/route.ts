@@ -4,6 +4,7 @@ import { ApiError, json, nowIso, readJson, route } from "@/lib/server/api";
 import { requireUser } from "@/lib/server/auth";
 import { newId } from "@/lib/server/crypto";
 import { parseSettings } from "@/lib/settings";
+import { todayISO } from "@/lib/finance/dates";
 
 /** Tables included in a backup. Credentials (vault) and receipt files are deliberately excluded. */
 const TABLES = {
@@ -39,7 +40,7 @@ export const GET = route(async () => {
     tables,
     note: "Receipt files and integration credentials are not included in this backup.",
   };
-  const stamp = payload.exportedAt.slice(0, 10);
+  const stamp = todayISO();
   return new Response(JSON.stringify(payload, null, 2), {
     headers: {
       "Content-Type": "application/json",

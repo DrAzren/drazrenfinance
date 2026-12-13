@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrinting } from "./use-printing";
 import { useState, type ReactNode } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { motion } from "motion/react";
@@ -36,6 +37,7 @@ export function DonutChart({
   empty?: ReactNode;
 }) {
   const [hover, setHover] = useState<number | null>(null);
+  const animate = !usePrinting();
   const total = slices.reduce((t, s) => t + s.value, 0);
   const coloured = slices.map((s, i) => ({ ...s, color: s.color ?? sliceColor(s.label, i) }));
   const selectedIndex = selected ? coloured.findIndex((s) => s.label === selected) : -1;
@@ -47,7 +49,8 @@ export function DonutChart({
   }
 
   return (
-    <div className={cn("flex flex-col items-center gap-6 sm:flex-row sm:items-center", className)}>
+    <div className={cn("@container", className)}>
+    <div className="flex flex-col items-center gap-6 @md:flex-row">
       <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`Breakdown: ${coloured.map((s) => `${s.label} ${formatPct(s.share)}`).join(", ")}`}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -62,7 +65,7 @@ export function DonutChart({
               endAngle={-270}
               stroke="none"
               cornerRadius={4}
-              isAnimationActive
+              isAnimationActive={animate}
               animationDuration={900}
               onMouseEnter={(_, i) => setHover(i)}
               onMouseLeave={() => setHover(null)}
@@ -112,6 +115,7 @@ export function DonutChart({
           );
         })}
       </ul>
+    </div>
     </div>
   );
 }

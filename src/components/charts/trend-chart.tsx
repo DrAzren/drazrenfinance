@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { usePrinting } from "./use-printing";
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BarChart3, Table2 } from "lucide-react";
 import { formatRM, formatRMCompact } from "@/lib/finance/format";
@@ -21,7 +22,8 @@ export type TrendDatum = { label: string; [key: string]: string | number | null 
 type ValueFormat = "money" | "percent" | "score";
 
 const formatters: Record<ValueFormat, { axis: (n: number) => string; full: (n: number) => string }> = {
-  money: { axis: (n) => formatRMCompact(n), full: (n) => formatRM(n) },
+  // Non-breaking space so the axis never wraps "RM" onto its own line.
+  money: { axis: (n) => formatRMCompact(n).replace(/ /g, "\u00a0"), full: (n) => formatRM(n) },
   percent: { axis: (n) => `${Math.round(n)}%`, full: (n) => `${n.toFixed(1)}%` },
   score: { axis: (n) => String(Math.round(n)), full: (n) => `${Math.round(n)} / 100` },
 };
@@ -69,8 +71,8 @@ function ChartTooltip({
  * they share the unit. Includes a legend, hover tooltip and a table view of the same data.
  */
 export function TrendChart({
-  data,
-  series,
+  data: dataProp,
+  series: seriesProp,
   format = "money",
   height = 280,
   domain,
@@ -88,7 +90,22 @@ export function TrendChart({
   emptyLabel?: string;
 }) {
   const [table, setTable] = useState(false);
+  const animate = !usePrinting();
   const fmt = formatters[format];
+  // Callers usually build these arrays inline. Keep their identity stable while the content is unchanged,
+  // otherwise every parent re-render restarts the chart's entry animation and the marks never finish drawing.
+  const dataKey = JSON.stringify(dataProp);
+  const seriesKey = JSON.stringify(seriesProp);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const data = useMemo(() => dataProp, [dataKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const series = useMemo(() => seriesProp, [seriesKey]);
+  // Bars and areas encode value by length/extent, so their axis must include zero.
+  const needsZero = series.some((s) => s.type !== "line");
+  const values = data.flatMap((d) => series.map((s) => d[s.key]).filter((v): v is number => typeof v === "number"));
+  const hasNegative = values.some((v) => v < 0);
+  const hasPositive = values.some((v) => v > 0);
+  const autoDomain: [number | "auto", number | "auto"] = !needsZero ? ["auto", "auto"] : !hasNegative ? [0, "auto"] : !hasPositive ? ["auto", 0] : ["auto", "auto"];
   const hasData = data.some((d) => series.some((s) => typeof d[s.key] === "number" && d[s.key] !== 0));
 
   return (
@@ -163,7 +180,7 @@ export function TrendChart({
               </defs>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--axis)" }} tickMargin={8} minTickGap={12} />
-              <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={fmt.axis} domain={domain ?? ["auto", "auto"]} />
+              <YAxis tickLine={false} axisLine={false} width={60} tickFormatter={fmt.axis} domain={domain ?? autoDomain} />
               <Tooltip
                 cursor={{ fill: "var(--glass-strong)", stroke: "var(--axis)" }}
                 content={(props) => <ChartTooltip {...(props as object)} series={series} format={format} />}
@@ -171,11 +188,11 @@ export function TrendChart({
               {zeroLine && <ReferenceLine y={0} stroke="var(--axis)" />}
               {series.map((s) =>
                 s.type === "bar" ? (
-                  <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} stackId={s.stackId} radius={s.stackId ? 0 : [4, 4, 0, 0]} maxBarSize={34} stroke="var(--surface)" strokeWidth={s.stackId ? 1 : 0} />
+                  <Bar key={s.key} isAnimationActive={animate} dataKey={s.key} name={s.label} fill={s.color} stackId={s.stackId} radius={s.stackId ? 0 : [4, 4, 0, 0]} maxBarSize={34} stroke="var(--surface)" strokeWidth={s.stackId ? 1 : 0} />
                 ) : s.type === "area" ? (
-                  <Area key={s.key} dataKey={s.key} name={s.label} type="monotone" stackId={s.stackId} stroke={s.color} strokeWidth={2} fill={`url(#grad-${s.key})`} dot={false} activeDot={{ r: 4, stroke: "var(--surface)", strokeWidth: 2 }} connectNulls />
+                  <Area key={s.key} isAnimationActive={animate} dataKey={s.key} name={s.label} type="monotone" stackId={s.stackId} stroke={s.color} strokeWidth={2} fill={`url(#grad-${s.key})`} dot={false} activeDot={{ r: 4, stroke: "var(--surface)", strokeWidth: 2 }} connectNulls />
                 ) : (
-                  <Line key={s.key} dataKey={s.key} name={s.label} type="monotone" stroke={s.color} strokeWidth={2} strokeDasharray={s.dashed ? "5 4" : undefined} dot={data.length <= 12 ? { r: 3, fill: s.color, stroke: "var(--surface)", strokeWidth: 2 } : false} activeDot={{ r: 5, stroke: "var(--surface)", strokeWidth: 2 }} connectNulls />
+                  <Line key={s.key} isAnimationActive={animate} dataKey={s.key} name={s.label} type="monotone" stroke={s.color} strokeWidth={2} strokeDasharray={s.dashed ? "5 4" : undefined} dot={data.length <= 12 ? { r: 3, fill: s.color, stroke: "var(--surface)", strokeWidth: 2 } : false} activeDot={{ r: 5, stroke: "var(--surface)", strokeWidth: 2 }} connectNulls />
                 ),
               )}
             </ComposedChart>

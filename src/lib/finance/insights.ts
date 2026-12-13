@@ -100,7 +100,7 @@ export function analyseSubscriptions(subs: Subscription[], monthlyIncome: number
     findings.push({
       kind: "expensive",
       title: "Subscriptions exceed 5% of income",
-      detail: `Subscriptions cost RM ${monthlyTotal.toFixed(2)} a month, ${((monthlyTotal / monthlyIncome) * 100).toFixed(1)}% of your average monthly income.`,
+      detail: `Subscriptions cost RM ${monthlyTotal.toFixed(2)} a month, ${((monthlyTotal / monthlyIncome) * 100).toFixed(1)}% of the monthly income they are measured against.`,
       subscriptionIds: active.map((s) => s.id),
       potentialAnnualSaving: 0,
     });

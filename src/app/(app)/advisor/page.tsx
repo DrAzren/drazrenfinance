@@ -117,7 +117,7 @@ function AdvisorInner() {
 function SetupNotice() {
   const { data, today } = useAppData().data!;
   const ym = ymOf(today);
-  const o = overview(data, ym);
+  const o = overview(data, ym, today);
   const avg = trailingAverages(data, addMonthsYM(ym, -1), 3);
   const findings = analyseSubscriptions(data.subscriptions, avg.income || o.month.income);
   const disposable = (avg.income || o.month.income) - o.commitments.monthlyEquivalent - o.subscriptions.monthly;
@@ -147,9 +147,13 @@ function SetupNotice() {
           </p>
         </Card>
         <Card className="!p-4">
-          <p className="text-[12px] text-ink-2">Savings rate this month</p>
-          <p className="mt-1 text-[20px] font-semibold tracking-tight text-ink">{formatPct(o.month.savingsRate, 1)}</p>
-          <p className="mt-0.5 text-[11.5px] text-ink-3">Net {formatRM(o.month.net, { decimals: false })} of {formatRM(o.month.income, { decimals: false })} income</p>
+          <p className="text-[12px] text-ink-2">{o.incomePending ? "Typical savings rate" : "Savings rate this month"}</p>
+          <p className="mt-1 text-[20px] font-semibold tracking-tight text-ink">{formatPct(o.incomePending ? o.typicalSavingsRate : o.month.savingsRate, 1)}</p>
+          <p className="mt-0.5 text-[11.5px] text-ink-3">
+            {o.incomePending
+              ? `Average of the last ${o.typicalIncomeMonths} complete month${o.typicalIncomeMonths === 1 ? "" : "s"} — this month is still in progress`
+              : `Net ${formatRM(o.month.net, { decimals: false })} of ${formatRM(o.month.income, { decimals: false })} income`}
+          </p>
         </Card>
         <Card className="!p-4">
           <p className="text-[12px] text-ink-2">Subscription findings</p>

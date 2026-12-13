@@ -23,6 +23,8 @@ const RULES: { code: string; reason: string; match: RegExp }[] = [
   { code: "breastfeeding", reason: "Looks like breastfeeding equipment", match: /\b(breast ?pump|breastfeeding|nursing (pump|kit))\b/i },
 ];
 
+const NOT_TREATMENT = /\b(parking|car ?park|toll|valet|caf[eé]|cafeteria|canteen|food court)\b/i;
+
 const CATEGORY_HINTS: Record<string, { code: string; reason: string }> = {
   Healthcare: { code: "medical", reason: "Healthcare spending can fall under medical relief depending on the treatment" },
   Education: { code: "education_self", reason: "Education fees for your own approved course may qualify" },
@@ -39,6 +41,8 @@ export function suggestTaxCategory(
 ): TaxSuggestion | null {
   const text = `${input.name} ${input.merchant ?? ""} ${input.notes ?? ""}`;
   for (const rule of RULES) {
+    // "Hospital parking" or a hospital café bill is not a medical expense.
+    if ((rule.code === "medical" || rule.code === "parents_medical") && NOT_TREATMENT.test(text)) continue;
     if (rule.match.test(text) && available.includes(rule.code)) return { code: rule.code, reason: rule.reason };
   }
   const hint = input.category ? CATEGORY_HINTS[input.category] : undefined;

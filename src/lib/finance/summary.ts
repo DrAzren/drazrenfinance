@@ -13,7 +13,7 @@ import type {
 } from "@/db/schema";
 import type { UserSettings } from "@/lib/settings";
 import { DEBT_CATEGORIES, INSURANCE_CATEGORIES } from "@/lib/constants";
-import { addDays, addMonthsYM, monthsBetween, ymOf, type DateRange } from "./dates";
+import { addDays, addMonthsYM, monthEnd, monthLabel, monthsBetween, ymOf, type DateRange } from "./dates";
 import { pct, round2 } from "./format";
 import {
   annualCost,
@@ -252,6 +252,20 @@ export function estimatedYearlyExpenses(data: Dataset, ym: string): { total: num
   return { total, basisMonths: avg.months };
 }
 
+/**
+ * The income that "share of income" figures should be measured against: this month's recorded income
+ * once most of it has arrived, otherwise the average of the last complete months.
+ */
+export function incomeBasis(data: Dataset, ym: string, today?: string): { amount: number; basis: string } {
+  const current = monthSummary(data, ym).income;
+  const typical = typicalMonth(data, ym);
+  if (current > 0 && !isIncomePending(data, ym, today)) return { amount: current, basis: `of ${monthLabel(ym, true)} income recorded so far` };
+  if (typical.income > 0)
+    return { amount: typical.income, basis: `of your typical monthly income (average of the last ${typical.months} complete month${typical.months === 1 ? "" : "s"})` };
+  if (current > 0) return { amount: current, basis: `of ${monthLabel(ym, true)} income recorded so far` };
+  return { amount: 0, basis: "" };
+}
+
 // ── Upcoming payments ───────────────────────────────────────────────────────
 
 export type UpcomingKind = "loan" | "credit_card" | "insurance" | "annual" | "commitment" | "subscription";
@@ -368,12 +382,45 @@ export type Overview = {
   totalSavings: number;
   estimatedYearlyExpenses: number;
   estimateBasisMonths: number;
-  /** Commitments + subscriptions as a share of this month's income; null without income */
+  /** Commitments + subscriptions as a share of income (see `incomePending`); null without income */
   committedShare: number | null;
+  /** Average recorded income of the last complete months (up to 3) — a calculated figure */
+  typicalIncome: number;
+  typicalIncomeMonths: number;
+  /** Average savings rate over those same complete months; null without income */
+  typicalSavingsRate: number | null;
+  /**
+   * True while the month is still running and most of the usual income has not been recorded yet.
+   * Ratios then use the typical income instead, because a full month of commitments set against
+   * a few days of income says nothing useful.
+   */
+  incomePending: boolean;
 };
 
-export function overview(data: Dataset, ym: string): Overview {
+/** Average income and savings rate of the last `n` complete months before `ym` that recorded income. */
+export function typicalMonth(data: Dataset, ym: string, n = 3): { income: number; savingsRate: number | null; months: number } {
+  const months = monthSeries(data, addMonthsYM(ym, -6), addMonthsYM(ym, -1))
+    .filter((m) => m.income > 0)
+    .slice(-n);
+  if (!months.length) return { income: 0, savingsRate: null, months: 0 };
+  const income = months.reduce((t, m) => t + m.income, 0) / months.length;
+  const net = months.reduce((t, m) => t + m.net, 0) / months.length;
+  return { income: round2(income), savingsRate: (net / income) * 100, months: months.length };
+}
+
+/** Is `ym` the running month, with clearly less income recorded so far than a typical month brings in? */
+export function isIncomePending(data: Dataset, ym: string, today?: string): boolean {
+  if (!today || ymOf(today) !== ym || today >= monthEnd(ym)) return false;
+  const typical = typicalMonth(data, ym);
+  if (typical.income <= 0) return false;
+  return monthSummary(data, ym).income < typical.income * 0.6;
+}
+
+export function overview(data: Dataset, ym: string, today?: string): Overview {
   const month = monthSummary(data, ym);
+  const typical = typicalMonth(data, ym);
+  const incomePending = isIncomePending(data, ym, today);
+  const incomeBasis = incomePending ? typical.income : month.income;
   const previous = monthSummary(data, addMonthsYM(ym, -1));
   const est = estimatedYearlyExpenses(data, ym);
   return {
@@ -386,6 +433,10 @@ export function overview(data: Dataset, ym: string): Overview {
     totalSavings: totalSavings(data),
     estimatedYearlyExpenses: est.total,
     estimateBasisMonths: est.basisMonths,
-    committedShare: month.income > 0 ? pct(month.commitments + month.subscriptions, month.income) : null,
+    committedShare: incomeBasis > 0 ? pct(month.commitments + month.subscriptions, incomeBasis) : null,
+    typicalIncome: typical.income,
+    typicalIncomeMonths: typical.months,
+    typicalSavingsRate: typical.savingsRate,
+    incomePending,
   };
 }

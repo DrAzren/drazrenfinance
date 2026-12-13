@@ -1,6 +1,6 @@
 import { addMonthsYM, monthLabel } from "./dates";
 import { clamp, round2 } from "./format";
-import { budgetStatuses, commitmentTotals, monthSeries, subscriptionTotals, type Dataset, type MonthSummary } from "./summary";
+import { budgetStatuses, commitmentTotals, isIncomePending, monthSeries, subscriptionTotals, type Dataset, type MonthSummary } from "./summary";
 import { commitmentMonthCost, subscriptionMonthCost } from "./recurrence";
 import { DEBT_CATEGORIES } from "@/lib/constants";
 
@@ -49,10 +49,16 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
  * Each factor is scored 0–100 against a widely used rule of thumb and combined by weight;
  * factors without enough data are left out and the remaining weights are rescaled.
  */
-export function healthScore(data: Dataset, ym: string): HealthScore {
+/**
+ * `today` lets the score recognise a month that is still running: until most of the usual income has
+ * been recorded, ratios are based on the preceding complete months rather than a few days of income.
+ */
+export function healthScore(data: Dataset, ym: string, today?: string): HealthScore {
+  const pending = isIncomePending(data, ym, today);
   const window = monthSeries(data, addMonthsYM(ym, -5), ym);
-  const withIncome = window.filter((m) => m.income > 0);
-  const recent = window.slice(-3).filter((m) => m.income > 0);
+  const usable = pending ? window.slice(0, -1) : window;
+  const withIncome = usable.filter((m) => m.income > 0);
+  const recent = usable.slice(-3).filter((m) => m.income > 0);
   const basis = recent.length ? recent : withIncome.slice(-3);
   const income = avg(basis.map((m) => m.income));
   const hasIncome = income > 0;
@@ -253,11 +259,11 @@ export function explainHealth(current: HealthScore, previous: HealthScore): Heal
 }
 
 /** Score for each of the last `n` months (uses today's goal balances — historical balances are not stored). */
-export function healthTrend(data: Dataset, ym: string, n = 12): { ym: string; score: number | null }[] {
+export function healthTrend(data: Dataset, ym: string, n = 12, today?: string): { ym: string; score: number | null }[] {
   const out: { ym: string; score: number | null }[] = [];
   for (let i = n - 1; i >= 0; i--) {
     const m = addMonthsYM(ym, -i);
-    out.push({ ym: m, score: healthScore(data, m).score });
+    out.push({ ym: m, score: healthScore(data, m, today).score });
   }
   return out;
 }

@@ -1,10 +1,11 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import type { User } from "@/db/schema";
+import type { Commitment, User } from "@/db/schema";
 import { defaultTaxCategories } from "@/lib/tax-defaults";
 import { addDays, addMonths, addMonthsYM, monthEnd, todayISO, ymOf, yearOf } from "@/lib/finance/dates";
 import { round2 } from "@/lib/finance/format";
+import { commitmentOccurrences } from "@/lib/finance/recurrence";
 import { nowIso } from "./api";
 import { newId } from "./crypto";
 
@@ -226,7 +227,8 @@ export async function loadDemoData(user: User): Promise<void> {
     const candidate = day(ym, d);
     return candidate;
   };
-  const start = `${y - 3}-01-01`;
+  // Recurring items start with the sample history, so earlier months stay empty rather than showing outflows with no income.
+  const start = `${months[0]}-01`;
   const commitments: (typeof schema.commitments.$inferInsert)[] = [
     { name: "House installment — Maybank", category: "House Installment", amount: 3200, frequency: "monthly", dueDate: nextOn(1), method: "Auto Debit" },
     { name: "Car installment — Honda CR-V", category: "Car Installment", amount: 1450, frequency: "monthly", dueDate: nextOn(5), method: "Auto Debit" },
@@ -261,12 +263,13 @@ export async function loadDemoData(user: User): Promise<void> {
     createdAt: `${addMonthsYM(ym, -8)}-01T00:00:00.000Z`,
   }));
 
-  // Mark this month's commitments that fell due more than 3 days ago as paid
+  // Settle the most recent occurrence of each commitment unless it fell due in the last 3 days,
+  // so the preview shows a realistic mix of paid, due-soon and just-overdue items.
   const payments: (typeof schema.payments.$inferInsert)[] = [];
   for (const c of commitments) {
-    if (c.frequency === "monthly" && c.dueDate <= addDays(today, -3)) {
-      payments.push({ ...meta(), kind: "commitment", refId: c.id as string, dueDate: c.dueDate, paidAt: c.dueDate, amount: c.amount, note: "" });
-    }
+    const past = commitmentOccurrences(c as Commitment, addMonths(today, -13), addDays(today, -3));
+    const last = past[past.length - 1];
+    if (last) payments.push({ ...meta(), kind: "commitment", refId: c.id as string, dueDate: last, paidAt: last, amount: c.amount, note: "" });
   }
 
   // Subscriptions
@@ -288,7 +291,7 @@ export async function loadDemoData(user: User): Promise<void> {
     billingCycle: s.cycle,
     price: s.price,
     renewalDate: addDays(today, s.d),
-    startDate: `${y - 1}-06-01`,
+    startDate: start,
     cancelledDate: null,
     paymentMethod: "Credit Card",
     category: s.cat,

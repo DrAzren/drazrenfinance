@@ -26,10 +26,10 @@ const rm = (n: number) => round2(n);
  */
 export function buildAiContext(data: Dataset, today: string, profile: { name: string; currency: string }): string {
   const ym = ymOf(today);
-  const o = overview(data, ym);
+  const o = overview(data, ym, today);
   const series = monthSeries(data, addMonthsYM(ym, -11), ym).filter((m) => m.income > 0 || m.expenses > 0);
   const avg3 = trailingAverages(data, addMonthsYM(ym, -1), 3);
-  const health = healthScore(data, ym);
+  const health = healthScore(data, ym, today);
   const range3 = { from: monthStart(addMonthsYM(ym, -2)), to: monthEnd(ym) };
   const thisMonth = { from: monthStart(ym), to: monthEnd(ym) };
   const taxYear = data.settings.taxYear;
@@ -58,6 +58,11 @@ export function buildAiContext(data: Dataset, today: string, profile: { name: st
       net_after_everything: rm(o.month.net),
       savings_rate_pct: o.month.savingsRate === null ? null : round2(o.month.savingsRate),
       share_of_income_committed_pct: o.committedShare === null ? null : round2(o.committedShare),
+      share_of_income_committed_basis: o.incomePending
+        ? "typical monthly income (average of the last complete months), because most of this month's income has not been recorded yet"
+        : "this month's recorded income",
+      typical_monthly_income: o.typicalIncomeMonths ? { average: rm(o.typicalIncome), complete_months_averaged: o.typicalIncomeMonths } : null,
+      income_mostly_not_yet_recorded: o.incomePending,
     },
     monthly_history: series.map((m) => ({
       month: m.ym,

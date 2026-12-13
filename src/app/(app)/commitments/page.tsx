@@ -50,7 +50,7 @@ import {
   monthlyEquivalent,
   type DueInfo,
 } from "@/lib/finance/recurrence";
-import { commitmentTotals, monthSummary, topSlices, trailingAverages, type CategorySlice } from "@/lib/finance/summary";
+import { commitmentTotals, incomeBasis, topSlices, type CategorySlice } from "@/lib/finance/summary";
 import { DonutChart } from "@/components/charts/donut-chart";
 import { useForms } from "@/components/forms/forms-context";
 import { AnimatedMoney, AnimatedNumber, FadeIn, ProgressBar } from "@/components/ui/motion";
@@ -233,13 +233,7 @@ export default function CommitmentsPage() {
   }, [data.commitments, data.payments, data.receipts, today]);
 
   const totals = useMemo(() => commitmentTotals(data.commitments), [data.commitments]);
-  const income = useMemo(() => {
-    const current = monthSummary(data, ym).income;
-    if (current > 0) return { amount: current, basis: `of ${monthLabel(ym, true)} income recorded so far` };
-    const avg = trailingAverages(data, addMonthsYM(ym, -1), 3);
-    if (avg.income > 0) return { amount: avg.income, basis: `of your average monthly income (last ${avg.months} month${avg.months === 1 ? "" : "s"} with data)` };
-    return { amount: 0, basis: "" };
-  }, [data, ym]);
+  const income = useMemo(() => incomeBasis(data, ym, today), [data, ym, today]);
   const committedShare = income.amount > 0 ? pct(totals.monthlyEquivalent, income.amount) : null;
 
   const counts = useMemo(() => {

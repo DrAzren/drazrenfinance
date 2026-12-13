@@ -534,7 +534,7 @@ function MonthlyReport({ data, ym, partial }: { data: Dataset; ym: string; parti
 }
 
 // ── Yearly report ───────────────────────────────────────────────────────────
-function YearlyReport({ data, year, months, partial }: { data: Dataset; year: number; months: string[]; partial: boolean }) {
+function YearlyReport({ data, year, months, partial, today }: { data: Dataset; year: number; months: string[]; partial: boolean; today: string }) {
   const v = useMemo(() => {
     const range = { from: monthStart(months[0]), to: monthEnd(months[months.length - 1]) };
     const series = months.map((m) => monthSummary(data, m));
@@ -544,7 +544,7 @@ function YearlyReport({ data, year, months, partial }: { data: Dataset; year: nu
     const hasPrevious = prevSeries.some((m) => m.income > 0 || m.expenses > 0);
     let running = 0;
     const cumulative = series.map((m) => ({ label: monthShort(m.ym), saved: (running = round2(running + m.net)) }));
-    const health = healthTrend(data, months[months.length - 1], months.length).map((h) => ({ label: monthShort(h.ym), score: h.score }));
+    const health = healthTrend(data, months[months.length - 1], months.length, today).map((h) => ({ label: monthShort(h.ym), score: h.score }));
     return {
       series,
       totals,
@@ -555,7 +555,7 @@ function YearlyReport({ data, year, months, partial }: { data: Dataset; year: nu
       income: incomeBreakdown(data.incomes, range),
       tax: taxYearSummary(year, data.taxCategories, data.taxRecords, data.receipts),
     };
-  }, [data, year, months]);
+  }, [data, year, months, today]);
   const { totals, previous, tax } = v;
   const prevLabel = partial ? `same months of ${year - 1}` : String(year - 1);
   const taxTop = tax.categories.filter((c) => c.totalSpent > 0).sort((a, b) => b.totalSpent - a.totalSpent).slice(0, 6);
@@ -954,7 +954,7 @@ export default function ReportsPage() {
       {mode === "monthly" ? (
         <MonthlyReport key={ym} data={data} ym={ym} partial={partial} />
       ) : (
-        <YearlyReport key={year} data={data} year={year} months={yearMonths} partial={partial} />
+        <YearlyReport today={app.today} key={year} data={data} year={year} months={yearMonths} partial={partial} />
       )}
     </div>
   );

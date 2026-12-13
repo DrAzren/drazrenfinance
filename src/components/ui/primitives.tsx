@@ -1,12 +1,10 @@
 "use client";
 
-import { clsx, type ClassValue } from "clsx";
+import { cn } from "@/lib/cn";
 import { forwardRef, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
 
-export function cn(...inputs: ClassValue[]) {
-  return clsx(inputs);
-}
+export { cn };
 
 // ── Card ────────────────────────────────────────────────────────────────────
 export function Card({

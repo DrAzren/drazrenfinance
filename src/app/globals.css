@@ -343,3 +343,11 @@
     display: none;
   }
 }
+
+/* Hero balance card: deep emerald wash in dark mode, a pale mint wash in light mode so dark text stays readable. */
+.balance-card {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--emerald-deep) 90%, transparent), var(--surface-2) 55%, var(--surface));
+}
+[data-theme="light"] .balance-card {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--emerald) 22%, var(--surface)), var(--surface) 60%, color-mix(in srgb, var(--gold) 10%, var(--surface)));
+}

@@ -93,12 +93,12 @@ function StatTile({
         {estimate && <Badge tone="gold">Estimate</Badge>}
       </div>
       <p className="mt-4 text-[12.5px] text-ink-2">{label}</p>
-      <p className="mt-1 text-[22px] font-semibold leading-tight tracking-tight text-ink">{value}</p>
+      <p className="mt-1 whitespace-nowrap text-[clamp(15px,10.5cqw,22px)] font-semibold leading-tight tracking-tight text-ink">{value}</p>
       {footer && <div className="mt-1.5">{footer}</div>}
     </Card>
   );
   return (
-    <FadeIn delay={delay} className="h-full">
+    <FadeIn delay={delay} className="@container h-full">
       {href ? (
         <Link href={href} className="block h-full">
           {body}
@@ -137,7 +137,7 @@ function BalanceCard({ children }: { children: ReactNode }) {
       initial={reduce ? false : { opacity: 0, y: 18, scale: 0.985 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-      className="relative h-full overflow-hidden rounded-[24px] border border-emerald/25 bg-gradient-to-br from-emerald-deep/90 via-surface-2 to-surface p-6 shadow-[0_30px_80px_-40px_var(--emerald)] sm:p-7"
+      className="relative h-full overflow-hidden rounded-[24px] balance-card border border-emerald/25 p-6 shadow-[0_30px_80px_-40px_var(--emerald)] sm:p-7"
     >
       <motion.div
         aria-hidden
@@ -195,9 +195,12 @@ export default function DashboardPage() {
   const [view, setView] = useState<ChartView>("income_expenses");
   const [upcomingFilter, setUpcomingFilter] = useState<UpcomingFilter>("all");
 
-  const o = useMemo(() => overview(data, ym), [data, ym]);
-  const health = useMemo(() => healthScore(data, ym), [data, ym]);
+  const o = useMemo(() => overview(data, ym, today), [data, ym, today]);
+  const health = useMemo(() => healthScore(data, ym, today), [data, ym, today]);
   const healthWhy = useMemo(() => explainHealth(health, healthScore(data, addMonthsYM(ym, -1))), [data, ym, health]);
+  /** Income the month's ratios are measured against: typical income until this month's has mostly arrived. */
+  const incomeBasis = o.incomePending ? o.typicalIncome : o.month.income;
+  const savingsRate = o.incomePending ? o.typicalSavingsRate : o.month.savingsRate;
   const upcoming = useMemo(() => upcomingPayments(data, today, 45), [data, today]);
   const unusual = useMemo(() => unusualSpending(data.expenses, ym), [data.expenses, ym]);
   const budgets = useMemo(() => budgetStatuses(data, ym).filter((b) => b.level !== "ok"), [data, ym]);
@@ -309,12 +312,20 @@ export default function DashboardPage() {
               <p className="flex items-center gap-2 text-[13px] font-medium text-ink-2">
                 <Wallet className="size-4 text-gold" /> Available balance · {monthLabel(ym, true)}
               </p>
-              <Badge tone={o.availableBalance >= 0 ? "emerald" : "critical"}>{o.availableBalance >= 0 ? "Surplus" : "Shortfall"}</Badge>
+              {o.incomePending ? (
+                <Badge tone="gold">Month in progress</Badge>
+              ) : (
+                <Badge tone={o.availableBalance >= 0 ? "emerald" : "critical"}>{o.availableBalance >= 0 ? "Surplus" : "Shortfall"}</Badge>
+              )}
             </div>
             <p className="mt-4 text-[40px] font-semibold leading-none tracking-tight text-ink sm:text-[46px]">
               <AnimatedMoney value={o.availableBalance} />
             </p>
-            <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2">Income recorded this month, less expenses, commitments and subscriptions.</p>
+            <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2">
+              {o.incomePending
+                ? `Income recorded so far, less expenses and the full month of commitments and subscriptions. A typical month brings in ${formatRM(o.typicalIncome, { decimals: false })} (${o.typicalIncomeMonths}-month average), so this will change as income arrives.`
+                : "Income recorded this month, less expenses, commitments and subscriptions."}
+            </p>
 
             <div className="mt-6 grid grid-cols-2 gap-3">
               <div className="rounded-2xl border border-line bg-glass p-3.5">
@@ -336,13 +347,13 @@ export default function DashboardPage() {
             </div>
             <div className="mt-5">
               <div className="mb-1.5 flex items-center justify-between text-[12px] text-ink-2">
-                <span>Share of income used</span>
-                <span className="tnum font-medium text-ink">{o.month.income > 0 ? formatPct((o.month.outflow / o.month.income) * 100) : "—"}</span>
+                <span>{o.incomePending ? "Share of typical income used" : "Share of income used"}</span>
+                <span className="tnum font-medium text-ink">{incomeBasis > 0 ? formatPct((o.month.outflow / incomeBasis) * 100) : "—"}</span>
               </div>
               <ProgressBar
-                value={o.month.income > 0 ? (o.month.outflow / o.month.income) * 100 : 0}
-                tone={o.month.outflow > o.month.income ? "critical" : o.month.outflow > o.month.income * 0.9 ? "warning" : "emerald"}
-                label="Share of income used this month"
+                value={incomeBasis > 0 ? (o.month.outflow / incomeBasis) * 100 : 0}
+                tone={o.month.outflow > incomeBasis ? "critical" : o.month.outflow > incomeBasis * 0.9 ? "warning" : "emerald"}
+                label={o.incomePending ? "Share of typical monthly income used so far" : "Share of income used this month"}
               />
             </div>
           </BalanceCard>
@@ -354,7 +365,13 @@ export default function DashboardPage() {
             icon={<TrendingUp className="size-[18px]" />}
             label="Monthly income"
             value={<AnimatedMoney value={o.month.income} decimals={false} />}
-            footer={<Delta current={o.month.income} previous={o.previous.income} goodWhenUp />}
+            footer={
+              o.incomePending ? (
+                <span className="text-[11.5px] text-ink-3">So far · typically {formatRM(o.typicalIncome, { decimals: false })}</span>
+              ) : (
+                <Delta current={o.month.income} previous={o.previous.income} goodWhenUp />
+              )
+            }
             href="/transactions?type=income"
           />
           <StatTile
@@ -372,7 +389,7 @@ export default function DashboardPage() {
             icon={<CalendarClock className="size-[18px]" />}
             label="Monthly commitments"
             value={<AnimatedMoney value={o.month.commitments} decimals={false} />}
-            footer={<span className="text-[11.5px] text-ink-3">{o.committedShare === null ? "Monthly-equivalent basis" : `${formatPct(o.committedShare)} of income with subscriptions`}</span>}
+            footer={<span className="text-[11.5px] text-ink-3">{o.committedShare === null ? "Monthly-equivalent basis" : `${formatPct(o.committedShare)} of ${o.incomePending ? "typical " : ""}income with subscriptions`}</span>}
             href="/commitments"
           />
           <StatTile
@@ -397,9 +414,11 @@ export default function DashboardPage() {
             delay={0.2}
             icon={<Sparkles className="size-[18px]" />}
             label="Savings rate"
-            value={o.month.savingsRate === null ? "—" : <AnimatedNumber value={o.month.savingsRate} format={(n) => `${n.toFixed(1)}%`} />}
+            value={savingsRate === null ? "—" : <AnimatedNumber value={savingsRate} format={(n) => `${n.toFixed(1)}%`} />}
             footer={
-              o.month.savingsRate === null ? (
+              o.incomePending ? (
+                <span className="text-[11.5px] text-ink-3">{o.typicalIncomeMonths}-month average · this month is still in progress</span>
+              ) : o.month.savingsRate === null ? (
                 <span className="text-[11.5px] text-ink-3">Needs income this month</span>
               ) : o.previous.savingsRate === null ? (
                 <span className="text-[11.5px] text-ink-3">Of this month&apos;s income</span>
@@ -664,7 +683,7 @@ export default function DashboardPage() {
                             )
                           }
                         >
-                          <span className="hidden sm:inline">Paid</span>
+                          <span className="hidden sm:inline">Mark paid</span>
                         </Button>
                       ) : (
                         <span className="hidden w-[68px] shrink-0 sm:block" />

@@ -4,11 +4,12 @@ import { DEFAULT_SETTINGS } from "@/lib/settings";
 import { addMonths, diffDays, monthsBetween, previousRange, resolveRange } from "./dates";
 import { formatRM } from "./format";
 import { annualCost, commitmentDue, monthlyEquivalent, nextRenewal, occurrencesBetween, recurringDates } from "./recurrence";
-import { budgetStatuses, categoryBreakdown, commitmentTotals, monthSummary, rangeSummary, upcomingPayments, type Dataset } from "./summary";
+import { budgetStatuses, categoryBreakdown, commitmentTotals, incomeBasis, isIncomePending, monthSummary, overview, rangeSummary, typicalMonth, upcomingPayments, type Dataset } from "./summary";
 import { healthScore } from "./health";
 import { analyseSubscriptions, budgetRecommendations, goalPlan, unusualSpending } from "./insights";
 import { taxYearSummary } from "./tax";
 import { buildNotifications } from "./notifications";
+import { suggestTaxCategory } from "./tax-suggest";
 
 const meta = (id: string) => ({ id, userId: "u1", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", isDemo: false });
 
@@ -304,5 +305,58 @@ describe("format", () => {
     expect(formatRM(1234.5)).toBe("RM 1,234.50");
     expect(formatRM(-50)).toBe("−RM 50.00");
     expect(formatRM(null)).toBe("—");
+  });
+});
+
+describe("month in progress", () => {
+  // Salary lands on the 25th: by mid-December only a small side income has been recorded.
+  const data = dataset({
+    incomes: [
+      ...["2026-09", "2026-10", "2026-11"].map((m) => income({ amount: 10000, date: `${m}-25` })),
+      income({ amount: 500, date: "2026-12-05" }),
+    ],
+    expenses: ["2026-09", "2026-10", "2026-11", "2026-12"].map((m) => expense({ amount: 3000, date: `${m}-10` })),
+    commitments: [commitment({ amount: 2000, category: "House Installment" })],
+  });
+
+  it("averages the last complete months with income", () => {
+    expect(typicalMonth(data, "2026-12")).toMatchObject({ income: 10000, months: 3 });
+    expect(typicalMonth(data, "2026-12").savingsRate).toBeCloseTo(50);
+  });
+  it("treats the running month as pending until most income has arrived", () => {
+    expect(isIncomePending(data, "2026-12", "2026-12-14")).toBe(true);
+    expect(isIncomePending(data, "2026-12", "2026-12-31")).toBe(false); // month over: the record stands
+    expect(isIncomePending(data, "2026-11", "2026-12-14")).toBe(false); // a past month is never pending
+    expect(isIncomePending(data, "2026-12")).toBe(false); // no date supplied
+  });
+  it("measures ratios against typical income while pending, and recorded income otherwise", () => {
+    const pending = overview(data, "2026-12", "2026-12-14");
+    expect(pending.incomePending).toBe(true);
+    expect(pending.committedShare).toBeCloseTo(20); // 2,000 of a typical 10,000 — not of the 500 recorded so far
+    expect(pending.availableBalance).toBe(500 - 3000 - 2000); // the recorded figure itself is never altered
+    expect(incomeBasis(data, "2026-12", "2026-12-14").amount).toBe(10000);
+    expect(incomeBasis(data, "2026-11", "2026-12-14").amount).toBe(10000);
+    expect(overview(data, "2026-12", "2026-12-31").committedShare).toBeCloseTo(400);
+  });
+  it("keeps the health score steady instead of collapsing mid-month", () => {
+    const withToday = healthScore(data, "2026-12", "2026-12-14").score!;
+    const lastMonth = healthScore(data, "2026-11").score!;
+    const naive = healthScore(data, "2026-12").score!;
+    expect(Math.abs(withToday - lastMonth)).toBeLessThanOrEqual(5);
+    expect(naive).toBeLessThan(withToday);
+  });
+});
+
+describe("tax suggestions", () => {
+  const codes = ["medical", "lifestyle", "sports"];
+  it("suggests a potential relief from the wording", () => {
+    expect(suggestTaxCategory({ name: "Dental scaling", merchant: "Klinik Pergigian" }, codes)?.code).toBe("medical");
+    expect(suggestTaxCategory({ name: "Badminton court rental" }, codes)?.code).toBe("sports");
+  });
+  it("does not mistake hospital parking for treatment", () => {
+    expect(suggestTaxCategory({ name: "Hospital parking", category: "Toll & Parking" }, codes)).toBeNull();
+  });
+  it("only suggests categories configured for the year", () => {
+    expect(suggestTaxCategory({ name: "Dental scaling" }, ["lifestyle"])).toBeNull();
   });
 });

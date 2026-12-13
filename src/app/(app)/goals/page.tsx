@@ -108,9 +108,11 @@ export default function GoalsPage() {
       overdue: open.filter((p) => p.status === "overdue").length,
     };
   }, [plans]);
-  const month = useMemo(() => overview(data, ymOf(today)), [data, today]);
-  const available = month.availableBalance;
-  const hasIncome = month.month.income > 0;
+  const month = useMemo(() => overview(data, ymOf(today), today), [data, today]);
+  // Until most of this month's income has been recorded, compare against a typical month instead.
+  const typicalSurplus = month.typicalSavingsRate === null ? 0 : Math.round(month.typicalIncome * month.typicalSavingsRate) / 100;
+  const available = month.incomePending ? typicalSurplus : month.availableBalance;
+  const hasIncome = month.incomePending || month.month.income > 0;
 
   async function deleteGoal(goal: Goal) {
     const ok = await confirm({
@@ -200,7 +202,7 @@ export default function GoalsPage() {
           </FadeIn>
 
           {summary.required > 0 && (
-            <FundingNotice required={summary.required} planned={summary.planned} available={available} hasIncome={hasIncome} month={monthLabel(ymOf(today), true)} />
+            <FundingNotice required={summary.required} planned={summary.planned} available={available} hasIncome={hasIncome} month={monthLabel(ymOf(today), true)} typicalMonths={month.incomePending ? month.typicalIncomeMonths : 0} />
           )}
           {summary.overdue > 0 && (
             <Notice className="mb-5" tone="warning" icon={<AlertTriangle className="size-[18px]" />} title={`${summary.overdue} goal${summary.overdue === 1 ? " is" : "s are"} past the target date`}>
@@ -248,8 +250,27 @@ function SummaryStat({ label, value, hint, accent }: { label: string; value: num
   );
 }
 
-function FundingNotice({ required, planned, available, hasIncome, month }: { required: number; planned: number; available: number; hasIncome: boolean; month: string }) {
-  const basis = `${month}'s available balance (recorded income minus recorded spending, commitments and subscriptions so far)`;
+function FundingNotice({
+  required,
+  planned,
+  available,
+  hasIncome,
+  month,
+  typicalMonths,
+}: {
+  required: number;
+  planned: number;
+  available: number;
+  hasIncome: boolean;
+  month: string;
+  /** Above zero when the comparison uses an average of complete months because this month's income is mostly still to come */
+  typicalMonths: number;
+}) {
+  const typical = typicalMonths > 0;
+  const period = typical ? "in a typical month" : "this month";
+  const basis = typical
+    ? `Most of ${month}'s income has not been recorded yet, so this uses your typical monthly surplus — the average of the last ${typicalMonths} complete month${typicalMonths === 1 ? "" : "s"} (income minus spending, commitments and subscriptions). That surplus`
+    : `${month}'s available balance (recorded income minus recorded spending, commitments and subscriptions so far)`;
   if (!hasIncome) {
     return (
       <Notice className="mb-5" tone="info" icon={<Clock className="size-[18px]" />} title={`Your goals need ${formatRM(required)} a month`}>
@@ -259,7 +280,7 @@ function FundingNotice({ required, planned, available, hasIncome, month }: { req
   }
   if (available >= required) {
     return (
-      <Notice className="mb-5" tone="good" icon={<CheckCircle2 className="size-[18px]" />} title={`The ${formatRM(required)} a month your goals need fits this month`}>
+      <Notice className="mb-5" tone="good" icon={<CheckCircle2 className="size-[18px]" />} title={`The ${formatRM(required)} a month your goals need fits ${period}`}>
         {basis} is {formatRM(available)}, which leaves {formatRM(available - required)} after funding every dated goal.
         {planned + 0.005 < required && ` Your planned contributions total ${formatRM(planned)}, so raise them by ${formatRM(required - planned)} to stay on schedule.`}
       </Notice>
@@ -270,10 +291,11 @@ function FundingNotice({ required, planned, available, hasIncome, month }: { req
       className="mb-5"
       tone="warning"
       icon={<AlertTriangle className="size-[18px]" />}
-      title={`Your goals need ${formatRM(required)} a month — more than is available this month`}
+      title={`Your goals need ${formatRM(required)} a month — more than is available ${period}`}
     >
-      {basis} is {formatRM(available)}, a shortfall of {formatRM(required - available)}. The month is still in progress, so this can change — but as things stand
-      you would need to reduce spending, extend a target date or lower a target to fund every goal on time.
+      {basis} is {formatRM(available)}, a shortfall of {formatRM(required - available)}.{" "}
+      {typical ? "On that basis" : "The month is still in progress, so this can change — but as things stand"} you would need to reduce spending, extend a target date or
+      lower a target to fund every goal on time.
     </Notice>
   );
 }
