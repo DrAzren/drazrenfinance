@@ -16,7 +16,8 @@ export const GET = route<{ id: string }>(async (req, { id }) => {
       "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(receipt.originalName)}`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
+      // Images are fully sandboxed; PDFs are left to the browser's own (already isolated) viewer.
+      "Content-Security-Policy": `default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'self'${receipt.mimeType === "application/pdf" ? "" : "; sandbox"}`,
     },
   });
 });
