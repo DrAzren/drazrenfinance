@@ -5,8 +5,9 @@ import crypto from "node:crypto";
 
 /** Directory holding the database, receipt files and the generated app secret. */
 export function dataDir(): string {
-  const dir = path.resolve(process.env.DATA_DIR || "./data");
-  fs.mkdirSync(dir, { recursive: true });
+  // The data directory is a runtime location, not something to bundle with the server.
+  const dir = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR || "./data");
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir;
 }
 

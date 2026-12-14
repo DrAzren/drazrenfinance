@@ -8,7 +8,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // `next start` is the default way to run the app. The Docker image sets NEXT_OUTPUT=standalone
+  // to get a self-contained server bundle instead.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   serverExternalPackages: ["@libsql/client", "libsql"],
   poweredByHeader: false,
   // SQL migrations are read from disk at start-up, so ship them with the standalone server.

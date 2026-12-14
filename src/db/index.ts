@@ -1,4 +1,5 @@
 import "server-only";
+import fs from "node:fs";
 import path from "node:path";
 import { createClient, type Client } from "@libsql/client";
 import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
@@ -12,7 +13,13 @@ type Holder = { client: Client; db: DB; ready: Promise<void> };
 const g = globalThis as unknown as { __drazren_db?: Holder };
 
 function init(): Holder {
-  const url = process.env.DATABASE_URL?.trim() || `file:${path.join(dataDir(), "finance.db")}`;
+  let url = process.env.DATABASE_URL?.trim();
+  if (!url) {
+    const file = path.join(dataDir(), "finance.db");
+    // Create the database owner-only; SQLite gives its journal files the same permissions.
+    if (!fs.existsSync(file)) fs.closeSync(fs.openSync(file, "a", 0o600));
+    url = `file:${file}`;
+  }
   const client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN?.trim() || undefined });
   const db = drizzle(client, { schema });
   const ready = (async () => {

@@ -154,7 +154,48 @@ async function toXlsx(doc: ExportDoc): Promise<Blob> {
 }
 
 // ── PDF ─────────────────────────────────────────────────────────────────────
-async function toPdf(doc: ExportDoc): Promise<Blob> {
+const PDF_SUBSTITUTES: [RegExp, string][] = [
+  [/\u2212/g, "-"], // minus sign
+  [/[\u2192\u2794]/g, "->"],
+  [/\u2248/g, "~"],
+  [/\u2265/g, ">="],
+  [/\u2264/g, "<="],
+  [/[\u00a0\u2009\u202f]/g, " "],
+];
+
+/**
+ * The PDF uses the built-in Helvetica font, which only covers Western European characters.
+ * Symbols with a plain equivalent are swapped for it; anything else outside the font becomes "?"
+ * instead of a random wrong glyph. (Excel and CSV exports keep every character.)
+ */
+export function pdfSafe(value: string): string {
+  let out = value;
+  for (const [pattern, plain] of PDF_SUBSTITUTES) out = out.replace(pattern, plain);
+  return out.replace(/[^\t\n\r\x20-\x7e\u00a1-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026]/g, "?");
+}
+
+function pdfSafeDoc(doc: ExportDoc): ExportDoc {
+  const cell = <T,>(v: T): T => (typeof v === "string" ? (pdfSafe(v) as T) : v);
+  const row = <R extends Record<string, unknown>>(r: R): R => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, cell(v)])) as R;
+  return {
+    ...doc,
+    title: pdfSafe(doc.title),
+    subtitle: doc.subtitle === undefined ? undefined : pdfSafe(doc.subtitle),
+    meta: doc.meta?.map(([k, v]) => [pdfSafe(k), pdfSafe(v)]),
+    notes: doc.notes?.map(pdfSafe),
+    sections: doc.sections.map((s) => ({
+      ...s,
+      title: pdfSafe(s.title),
+      description: s.description === undefined ? undefined : pdfSafe(s.description),
+      columns: s.columns.map((c) => ({ ...c, header: pdfSafe(c.header) })),
+      rows: s.rows.map(row),
+      totals: s.totals ? row(s.totals) : undefined,
+    })),
+  };
+}
+
+async function toPdf(source: ExportDoc): Promise<Blob> {
+  const doc = pdfSafeDoc(source);
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const wide = doc.sections.some((s) => s.columns.length > 6);
   const pdf = new jsPDF({ unit: "pt", format: "a4", orientation: wide ? "landscape" : "portrait" });
@@ -177,10 +218,13 @@ async function toPdf(doc: ExportDoc): Promise<Blob> {
   if (doc.meta?.length) {
     y += 10;
     pdf.setFontSize(9.5);
+    // Size the label column to the longest label so values never collide with it.
+    pdf.setFont("helvetica", "bold");
+    const labelWidth = Math.min(260, Math.max(110, ...doc.meta.map(([k]) => pdf.getTextWidth(`${k}:`))) + 16);
     for (const [k, v] of doc.meta) {
       y += 14;
       pdf.setFont("helvetica", "bold").setTextColor(60, 70, 66).text(`${k}:`, margin, y);
-      pdf.setFont("helvetica", "normal").setTextColor(20, 26, 24).text(v, margin + 130, y);
+      pdf.setFont("helvetica", "normal").setTextColor(20, 26, 24).text(v, margin + labelWidth, y);
     }
   }
   y += 22;

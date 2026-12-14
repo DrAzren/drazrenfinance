@@ -10,6 +10,7 @@ import { analyseSubscriptions, budgetRecommendations, goalPlan, unusualSpending 
 import { taxYearSummary } from "./tax";
 import { buildNotifications } from "./notifications";
 import { suggestTaxCategory } from "./tax-suggest";
+import { pdfSafe } from "@/lib/client/export";
 
 const meta = (id: string) => ({ id, userId: "u1", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z", isDemo: false });
 
@@ -358,5 +359,15 @@ describe("tax suggestions", () => {
   });
   it("only suggests categories configured for the year", () => {
     expect(suggestTaxCategory({ name: "Dental scaling" }, ["lifestyle"])).toBeNull();
+  });
+});
+
+describe("pdf text", () => {
+  it("swaps symbols the PDF font lacks for plain equivalents", () => {
+    expect(pdfSafe("Income \u2212 total outflow")).toBe("Income - total outflow");
+    expect(pdfSafe("RM\u00a02,400 \u2192 RM\u00a0200 \u2248 monthly")).toBe("RM 2,400 -> RM 200 ~ monthly");
+  });
+  it("keeps Malay and Western European text, dashes and quotes", () => {
+    expect(pdfSafe("Klinik Ke\u015fihatan \u2014 caf\u00e9 \u201cA\u201d")).toBe("Klinik Ke?ihatan \u2014 caf\u00e9 \u201cA\u201d");
   });
 });

@@ -1,6 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -16,6 +16,18 @@ function passwordVersion(user: Pick<User, "passwordHash">): string {
   return crypto.createHash("sha256").update(user.passwordHash).digest("base64url").slice(0, 12);
 }
 
+/**
+ * The cookie is marked Secure whenever the app is reached over HTTPS (per APP_URL, or the proxy's
+ * forwarded protocol). Over plain HTTP — localhost or a home network — a Secure cookie would never
+ * be sent back, so sign-in could not work at all.
+ */
+async function servedOverHttps(): Promise<boolean> {
+  const configured = process.env.APP_URL?.trim();
+  if (configured) return configured.toLowerCase().startsWith("https://");
+  const forwarded = (await headers()).get("x-forwarded-proto") ?? "";
+  return forwarded.split(",")[0].trim().toLowerCase() === "https";
+}
+
 export async function createSession(user: User) {
   const token = await new SignJWT({ pv: passwordVersion(user) })
     .setProtectedHeader({ alg: "HS256" })
@@ -27,7 +39,7 @@ export async function createSession(user: User) {
   jar.set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1",
+    secure: await servedOverHttps(),
     path: "/",
     maxAge: MAX_AGE,
   });
