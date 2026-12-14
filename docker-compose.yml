@@ -1,0 +1,19 @@
+services:
+  finance:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # The address you open the app at. Must match the Google OAuth redirect URI's origin.
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      # Optional — all of these can instead be entered in Settings, where they are stored encrypted.
+      APP_SECRET: ${APP_SECRET:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - finance-data:/data
+
+volumes:
+  finance-data:
